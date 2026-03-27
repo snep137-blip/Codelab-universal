@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <meta name="theme-color" content="#1e1e2f">
+  <title>CodeLab Universal – 16 formatos + Python interativo</title>
+  <link rel="manifest" href="data:application/manifest+json,{}">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://skulpt.org/js/skulpt.min.js"></script>
+  <script src="https://skulpt.org/js/skulpt-stdlib.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #1e1e2f;
+      color: #eee;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    body.light {
+      background: #f5f5f7;
+      color: #222;
+    }
+
+    body.light .toolbar {
+      background: #e9e9ef;
+      border-bottom-color: #ccc;
+    }
+
+    body.light .toolbar select,
+    body.light .toolbar button {
+      background: #ffffff;
+      color: #222;
+      border: 1px solid #ccc;
+    }
+
+    body.light .toolbar select:hover,
+    body.light .toolbar button:hover {
+      background: #f0f0f0;
+    }
+
+    body.light .editor textarea {
+      background: #ffffff;
+      color: #222;
+    }
+
+    body.light .modal-content {
+      background: #fff;
+    }
+
+    body.light .modal-header {
+      background: #f0f0f0;
+      border-bottom-color: #ddd;
+      color: #222;
+    }
+
+    body.light .modal-body {
+      background: #fafafa;
+      color: #222;
+    }
+
+    body.light .py-terminal {
+      background: #2d2d2d;
+      color: #f8f8f2;
+    }
+
+    body.light .py-terminal-output {
+      background: #1e1e1e;
+    }
+
+    .toolbar {
+      background: #2d2d3a;
+      padding: 8px 12px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      border-bottom: 1px solid #444;
+      flex-wrap: wrap;
+    }
+
+    .toolbar select,
+    .toolbar button {
+      background: #3b3b4f;
+      border: none;
+      color: white;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: 0.2s;
+    }
+
+    .toolbar select {
+      background: #4a4a62;
+    }
+
+    .toolbar button:hover,
+    .toolbar select:hover {
+      background: #5a5a7a;
+      transform: translateY(-1px);
+    }
+
+    .toolbar .status {
+      font-size: 12px;
+      color: #aaa;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    .theme-toggle {
+      background: none !important;
+      font-size: 18px;
+      padding: 4px 8px !important;
+    }
+
+    .editor {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #1e1e2f;
+    }
+
+    .editor textarea {
+      flex: 1;
+      background: #282a36;
+      color: #f8f8f2;
+      border: none;
+      padding: 12px;
+      font-family: 'Fira Code', 'Courier New', monospace;
+      font-size: 14px;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+    }
+
+    .preview-button {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #4caf50;
+      color: white;
+      border: none;
+      border-radius: 50px;
+      padding: 12px 24px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      z-index: 1000;
+      transition: 0.2s;
+    }
+
+    .preview-button:hover {
+      background: #45a049;
+      transform: scale(1.02);
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.8);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(5px);
+    }
+
+    .modal-content {
+      background: #2d2d3a;
+      border-radius: 12px;
+      width: 90%;
+      height: 90%;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      transition: all 0.2s;
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      background: #1e1e2f;
+      border-radius: 12px 12px 0 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #444;
+    }
+
+    .modal-header h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .modal-header button {
+      background: #ff5f5f;
+      border: none;
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: 0.2s;
+    }
+
+    .modal-header button:hover {
+      background: #e04e4e;
+      transform: scale(1.05);
+    }
+
+    .modal-body {
+      flex: 1;
+      overflow: auto;
+      padding: 16px;
+      background: white;
+      color: #333;
+      border-radius: 0 0 12px 12px;
+    }
+
+    pre {
+      background: #f5f5f5;
+      padding: 12px;
+      border-radius: 8px;
+      overflow: auto;
+      font-family: monospace;
+      white-space: pre-wrap;
+    }
+
+    .csv-table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 12px 0;
+    }
+    .csv-table th, .csv-table td {
+      border: 1px solid #ddd;
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .csv-table th {
+      background: #f0f0f0;
+    }
+
+    /* Terminal Python interativo */
+    .py-terminal {
+      background: #1e1e2f;
+      color: #f8f8f2;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 300px;
+    }
+
+    .py-terminal-output {
+      flex: 1;
+      background: #0a0a0f;
+      padding: 12px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      font-family: monospace;
+      font-size: 13px;
+      border-radius: 6px 6px 0 0;
+    }
+
+    .py-terminal-input-area {
+      display: flex;
+      padding: 8px;
+      background: #2d2d3a;
+      border-top: 1px solid #444;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .py-terminal-input-area span {
+      color: #8be9fd;
+    }
+
+    .py-terminal-input {
+      flex: 1;
+      background: #282a36;
+      border: none;
+      color: #f8f8f2;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 13px;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .py-terminal-input:focus {
+      outline: 1px solid #4caf50;
+    }
+
+    .py-terminal-input-area button {
+      background: #4caf50;
+      border: none;
+      color: white;
+      padding: 4px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .py-terminal-input-area button:hover {
+      background: #45a049;
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    @media (max-width: 768px) {
+      .preview-button {
+        bottom: 16px;
+        right: 16px;
+        padding: 10px 20px;
+        font-size: 14px;
+      }
+      .modal-content {
+        width: 95%;
+        height: 95%;
+      }
+      .toolbar {
+        gap: 6px;
+      }
+      .toolbar select, .toolbar button {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="toolbar">
+  <select id="formatSelect">
+    <option value="auto">🔍 Automático</option>
+    <option value="html">🌐 HTML</option>
+    <option value="markdown">📝 Markdown</option>
+    <option value="json">📦 JSON</option>
+    <option value="css">🎨 CSS</option>
+    <option value="js">⚡ JavaScript</option>
+    <option value="python">🐍 Python (execução real)</option>
+    <option value="sql">🗄️ SQL</option>
+    <option value="xml">📄 XML</option>
+    <option value="svg">📐 SVG</option>
+    <option value="yaml">⚙️ YAML</option>
+    <option value="csv">📊 CSV</option>
+    <option value="ts">🟦 TypeScript</option>
+    <option value="rust">🦀 Rust</option>
+    <option value="go">🐹 Go</option>
+    <option value="php">🐘 PHP</option>
+    <option value="shell">💻 Shell/Bash</option>
+    <option value="dockerfile">🐳 Dockerfile</option>
+    <option value="diff">🔄 Diff</option>
+    <option value="text">📄 Texto puro</option>
+  </select>
+  <button id="btnReset">📋 Exemplo</button>
+  <button id="btnLimpar">🧹 Limpar</button>
+  <button id="btnCopy">📋 Copiar</button>
+  <button id="btnDownload">💾 Baixar</button>
+  <button id="btnClearTerminal">🧽 Limpar terminal</button>
+  <button id="themeToggle" class="theme-toggle">🌓 Tema</button>
+  <span class="status" id="status">Pronto</span>
+</div>
+<div class="editor">
+  <textarea id="codeEditor" placeholder="Digite ou cole qualquer código... (HTML, CSS, JS, Python, Markdown, JSON, SQL, XML, SVG, YAML, CSV, TS, Rust, Go, PHP, Shell, Dockerfile, Diff)"></textarea>
+</div>
+<button id="btnPreview" class="preview-button">👁️ Visualizar (Ctrl+Enter)</button>
+
+<div id="previewModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="modalTitle">Pré-visualização</h3>
+      <div class="action-buttons">
+        <button id="copyOutputBtn" style="background:#3b3b4f; width:auto; padding:4px 12px; font-size:12px;">📋 Copiar saída</button>
+        <button id="copyCodeFromModalBtn" style="background:#3b3b4f; width:auto; padding:4px 12px; font-size:12px;">📋 Copiar código</button>
+        <button id="closeModalBtn">✕</button>
+      </div>
+    </div>
+    <div id="modalBody" class="modal-body"></div>
+  </div>
+</div>
+
+<script>
+  // ====================== SANITIZAÇÃO ======================
+  function sanitizePythonCode(code) {
+    let cleaned = code.replace(/^\uFEFF/, '');
+    cleaned = cleaned.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+    cleaned = cleaned.replace(/[—–]/g, '-');
+    cleaned = cleaned.replace(/…/g, '...');
+    cleaned = cleaned.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u2000-\u200F\u2028-\u202F\uFEFF]/g, '');
+    cleaned = cleaned.replace(/\u00A0/g, ' ');
+    return cleaned;
+  }
+
+  // Elementos DOM
+  const editor = document.getElementById('codeEditor');
+  const formatSelect = document.getElementById('formatSelect');
+  const statusSpan = document.getElementById('status');
+  const btnReset = document.getElementById('btnReset');
+  const btnLimpar = document.getElementById('btnLimpar');
+  const btnCopy = document.getElementById('btnCopy');
+  const btnDownload = document.getElementById('btnDownload');
+  const btnClearTerminal = document.getElementById('btnClearTerminal');
+  const themeToggle = document.getElementById('themeToggle');
+  const btnPreview = document.getElementById('btnPreview');
+  const modal = document.getElementById('previewModal');
+  const modalBody = document.getElementById('modalBody');
+  const modalTitle = document.getElementById('modalTitle');
+  const closeModalBtn = document.getElementById('closeModalBtn');
+  const copyOutputBtn = document.getElementById('copyOutputBtn');
+  const copyCodeFromModalBtn = document.getElementById('copyCodeFromModalBtn');
+
+  let currentIframe = null;
+  let pythonTerminalContainer = null;
+
+  // Tema
+  function setTheme(theme) {
+    if (theme === 'light') {
+      document.body.classList.add('light');
+      localStorage.setItem('codelab_theme', 'light');
+    } else {
+      document.body.classList.remove('light');
+      localStorage.setItem('codelab_theme', 'dark');
+    }
+  }
+  function toggleTheme() {
+    const isLight = document.body.classList.contains('light');
+    setTheme(isLight ? 'dark' : 'light');
+  }
+  const savedTheme = localStorage.getItem('codelab_theme');
+  if (savedTheme === 'light') setTheme('light');
+  themeToggle.addEventListener('click', toggleTheme);
+
+  // Detecção de formato (expandida)
+  function detectFormat(code) {
+    const t = code.trim();
+    if (t === "") return "text";
+    if (t.startsWith('<!DOCTYPE html>') || t.startsWith('<html') || /<body[^>]*>/i.test(t)) return 'html';
+    if (/^\s*(def|class|import|from|print\s*\()/m.test(t) || /:\s*$/.test(t.split('\n')[0]) && !/[{};]/.test(t) && !/<[^>]*>/.test(t)) {
+      if (!/function\s*\(|console\.log|const\s+\w+\s*=/i.test(t) || /print\s*\(/i.test(t)) return 'python';
+    }
+    if ((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[') && t.endsWith(']'))) {
+      try { JSON.parse(t); return 'json'; } catch(e) {}
+    }
+    if (/^#+\s|^>\s|^\*\s|^- \s|\[.*\]\(.*\)/m.test(t)) return 'markdown';
+    if (/\w+\s*\{[^}]*\}/.test(t) && !/<[^>]*>/.test(t)) return 'css';
+    if (/function\s*\(|console\.log|const\s+\w+\s*=|let\s+\w+\s*=/i.test(t)) return 'js';
+    if (/SELECT\s+.*\s+FROM\s+/i.test(t) || /INSERT\s+INTO/i.test(t) || /CREATE\s+TABLE/i.test(t)) return 'sql';
+    if (/<\?xml|<\w+>/i.test(t) && !/<html/i.test(t)) return 'xml';
+    if (/<svg[^>]*>/i.test(t) && /<\/svg>/i.test(t)) return 'svg';
+    if (/^%YAML|^---/m.test(t) || /:\s+\S/ && !/[{};]/) return 'yaml';
+    if (t.includes(',') && t.includes('\n') && !/[{}[\]<>]/) return 'csv';
+    if (/\b(interface|type|namespace|declare)\b/.test(t) && !/function/.test(t)) return 'ts';
+    if (/\bfn\s+\w+\s*\(/.test(t) || /\buse\s+std::/.test(t)) return 'rust';
+    if (/\bfunc\s+\w+\s*\(/.test(t) && /\bpackage\s+main\b/.test(t)) return 'go';
+    if (/<\?php/.test(t)) return 'php';
+    if (/#!\/bin\/bash|#!\/bin\/sh|\becho\b|\bif\b.*\bthen\b/.test(t)) return 'shell';
+    if (/^FROM\s+\w+/im.test(t) || /^RUN\s+/im.test(t) || /^COPY\s+/im.test(t)) return 'dockerfile';
+    if (/^diff --git/.test(t) || /^@@\s+-\d+,\d+\s+\+\d+,\d+\s+@@/.test(t)) return 'diff';
+    return 'text';
+  }
+
+  function getFormat() {
+    return formatSelect.value === 'auto' ? detectFormat(editor.value) : formatSelect.value;
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+  }
+
+  // Salvar localmente
+  function salvarLocalmente() {
+    localStorage.setItem('universalCode', editor.value);
+    localStorage.setItem('universalFormat', formatSelect.value);
+  }
+
+  function copyCode() {
+    navigator.clipboard.writeText(editor.value);
+    statusSpan.textContent = 'Código copiado!';
+    setTimeout(() => statusSpan.textContent = 'Pronto', 2000);
+  }
+
+  function downloadCode() {
+    const code = editor.value;
+    const format = getFormat();
+    const extMap = {
+      html: 'html', markdown: 'md', json: 'json', css: 'css', js: 'js',
+      python: 'py', sql: 'sql', xml: 'xml', svg: 'svg', yaml: 'yml',
+      csv: 'csv', ts: 'ts', rust: 'rs', go: 'go', php: 'php', shell: 'sh',
+      dockerfile: 'dockerfile', diff: 'diff', text: 'txt'
+    };
+    const ext = extMap[format] || 'txt';
+    const blob = new Blob([code], { type: 'text/plain' });
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = `codelab.${ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    statusSpan.textContent = 'Arquivo baixado!';
+    setTimeout(() => statusSpan.textContent = 'Pronto', 2000);
+  }
+
+  // ====================== TERMINAL PYTHON ======================
+  async function setupPythonTerminal(container, rawCode) {
+    const code = sanitizePythonCode(rawCode);
+    if (code !== rawCode) {
+      statusSpan.textContent = '⚠️ Código sanitizado (caracteres especiais convertidos)';
+      setTimeout(() => statusSpan.textContent = 'Pronto', 3000);
+    }
+
+    return new Promise((resolve, reject) => {
+      let outputBuffer = "";
+      let waitingForInput = false;
+      let inputCallback = null;
+
+      const outputDiv = document.createElement('div');
+      outputDiv.className = 'py-terminal-output';
+      const inputArea = document.createElement('div');
+      inputArea.className = 'py-terminal-input-area';
+      inputArea.innerHTML = `
+        <span>>>></span>
+        <input type="text" class="py-terminal-input" placeholder="Digite sua resposta e pressione Enter" autocomplete="off">
+        <button>Enviar</button>
+      `;
+      const terminal = document.createElement('div');
+      terminal.className = 'py-terminal';
+      terminal.appendChild(outputDiv);
+      terminal.appendChild(inputArea);
+      container.innerHTML = '';
+      container.appendChild(terminal);
+
+      const inputField = inputArea.querySelector('input');
+      const sendButton = inputArea.querySelector('button');
+
+      function appendOutput(text, isError = false) {
+        const line = document.createElement('div');
+        line.textContent = text;
+        if (isError) line.style.color = '#ff6e6e';
+        outputDiv.appendChild(line);
+        outputDiv.scrollTop = outputDiv.scrollHeight;
+      }
+
+      function flushOutput() {
+        if (outputBuffer) {
+          appendOutput(outputBuffer);
+          outputBuffer = "";
+        }
+      }
+
+      const outputFunc = (text) => {
+        outputBuffer += text;
+        flushOutput();
+      };
+
+      Sk.configure({
+        output: outputFunc,
+        read: function (x) {
+          if (Sk.builtinFiles && Sk.builtinFiles.files[x]) {
+            return Sk.builtinFiles.files[x];
+          } else {
+            throw new Error("Arquivo não encontrado: " + x);
+          }
+        },
+        __future__: Sk.python3,
+        syspath: ['', '/lib', '/lib/python3']
+      });
+
+      Sk.inputfun = function(promptText) {
+        return new Promise((resolveInput) => {
+          if (promptText) appendOutput(promptText);
+          waitingForInput = true;
+          inputField.disabled = false;
+          sendButton.disabled = false;
+          inputField.focus();
+          inputCallback = (value) => {
+            waitingForInput = false;
+            inputField.disabled = true;
+            sendButton.disabled = true;
+            inputField.value = '';
+            appendOutput(value, false);
+            resolveInput(value);
+          };
+        });
+      };
+
+      function handleSend() {
+        if (waitingForInput && inputCallback) {
+          inputCallback(inputField.value);
+        }
+      }
+
+      inputField.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') handleSend();
+      });
+      sendButton.addEventListener('click', handleSend);
+
+      inputField.disabled = true;
+      sendButton.disabled = true;
+
+      appendOutput("🐍 Executando código Python... (suporte a input interativo)");
+      const runPromise = Sk.misceval.asyncToPromise(function() {
+        return Sk.importMainWithBody("<stdin>", false, code, true);
+      });
+
+      runPromise.then(() => {
+        appendOutput("\n✅ Programa finalizado.");
+        resolve();
+      }).catch((err) => {
+        let errorMsg = err.toString();
+        errorMsg = errorMsg.replace(/<\/?[^>]+(>|$)/g, "");
+        if (errorMsg.includes("bad token") || errorMsg.includes("invalid syntax")) {
+          errorMsg = "Erro de sintaxe: caractere inválido detectado.\n" +
+                     "Possíveis causas: aspas inteligentes (“ ”), travessões (— –), elipse (…), espaços especiais ou BOM.\n" +
+                     "O código foi automaticamente sanitizado, mas ainda contém caracteres não suportados pelo Skulpt.\n" +
+                     "Revise a primeira linha e substitua manualmente os caracteres suspeitos por ASCII padrão.";
+        }
+        appendOutput(`\n🐍 ERRO:\n${errorMsg}`, true);
+        reject(err);
+      }).finally(() => {
+        inputField.disabled = true;
+        sendButton.disabled = true;
+        waitingForInput = false;
+        inputCallback = null;
+      });
+    });
+  }
+
+  function clearTerminal() {
+    if (modal.style.display === 'flex' && pythonTerminalContainer) {
+      const newContainer = document.createElement('div');
+      newContainer.style.height = '100%';
+      modalBody.replaceChild(newContainer, pythonTerminalContainer);
+      pythonTerminalContainer = newContainer;
+      statusSpan.textContent = 'Terminal limpo';
+    } else {
+      statusSpan.textContent = 'Nenhum terminal ativo';
+    }
+    setTimeout(() => statusSpan.textContent = 'Pronto', 1500);
+  }
+
+  // ====================== FUNÇÕES DE FORMATAÇÃO ======================
+  function formatYAML(yaml) {
+    // Simples destaque de comentários e strings
+    return `<pre>${escapeHtml(yaml).replace(/(#.*)/g, '<span style="color:#6a737d;">$1</span>')}</pre>`;
+  }
+
+  function csvToHtml(csv) {
+    const lines = csv.trim().split(/\r?\n/);
+    if (lines.length === 0) return '<p>CSV vazio</p>';
+    const headers = lines[0].split(',').map(h => h.trim());
+    let html = '<table class="csv-table"><thead><tr>';
+    headers.forEach(h => html += `<th>${escapeHtml(h)}</th>`);
+    html += '</tr></thead><tbody>';
+    for (let i = 1; i < lines.length; i++) {
+      const cells = lines[i].split(',').map(c => c.trim());
+      html += '<tr>';
+      cells.forEach(cell => html += `<td>${escapeHtml(cell)}</td>`);
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    return html;
+  }
+
+  function highlightCode(code, lang) {
+    // Destaque muito básico para mostrar que é código, sem bibliotecas externas
+    const escaped = escapeHtml(code);
+    let highlighted = escaped;
+    if (lang === 'ts') {
+      highlighted = escaped.replace(/\b(interface|type|namespace|declare|export|import|const|let|var|function|class|extends|implements|return|if|else|for|while|switch)\b/g, '<span style="color:#c678dd;">$1</span>');
+      highlighted = highlighted.replace(/\b(string|number|boolean|any|void|null|undefined)\b/g, '<span style="color:#e5c07b;">$1</span>');
+    } else if (lang === 'rust') {
+      highlighted = escaped.replace(/\b(fn|let|mut|pub|use|struct|enum|impl|match|if|else|loop|while|for|return|as|break|continue)\b/g, '<span style="color:#c678dd;">$1</span>');
+      highlighted = highlighted.replace(/\b(i32|u32|f64|bool|String|Vec|Option|Result)\b/g, '<span style="color:#e5c07b;">$1</span>');
+    } else if (lang === 'go') {
+      highlighted = escaped.replace(/\b(func|package|import|var|const|type|struct|interface|return|if|else|for|range|go|select)\b/g, '<span style="color:#c678dd;">$1</span>');
+      highlighted = highlighted.replace(/\b(string|int|float64|bool|error)\b/g, '<span style="color:#e5c07b;">$1</span>');
+    } else if (lang === 'php') {
+      highlighted = escaped.replace(/\b(<\?php|echo|print|if|else|foreach|function|return|new|class|public|private|protected)\b/g, '<span style="color:#c678dd;">$1</span>');
+    } else if (lang === 'shell') {
+      highlighted = escaped.replace(/\b(echo|if|then|else|fi|for|while|do|done|case|esac|function|export|source)\b/g, '<span style="color:#c678dd;">$1</span>');
+    } else if (lang === 'dockerfile') {
+      highlighted = escaped.replace(/^(FROM|RUN|COPY|ADD|WORKDIR|EXPOSE|CMD|ENTRYPOINT|ENV|ARG)/gim, '<span style="color:#c678dd;">$1</span>');
+    } else if (lang === 'diff') {
+      highlighted = escaped.replace(/^\+.*/gm, '<span style="color:#98c379;">$&</span>');
+      highlighted = highlighted.replace(/^-.*/gm, '<span style="color:#e06c75;">$&</span>');
+      highlighted = highlighted.replace(/^@@.*@@/gm, '<span style="color:#56b6c2;">$&</span>');
+    }
+    return `<pre>${highlighted}</pre>`;
+  }
+
+  // ====================== RENDERIZAÇÃO PRINCIPAL ======================
+  async function renderPreview() {
+    const rawCode = editor.value;
+    const format = getFormat();
+    modalTitle.innerText = `Pré‑visualização (${format.toUpperCase()})`;
+
+    if (currentIframe) { currentIframe.remove(); currentIframe = null; }
+    modalBody.innerHTML = '';
+
+    switch (format) {
+      case 'html':
+        const iframe = document.createElement('iframe');
+        iframe.style.width = '100%';
+        iframe.style.height = '100%';
+        iframe.style.border = 'none';
+        iframe.sandbox = 'allow-same-origin allow-scripts allow-popups allow-forms allow-modals';
+        modalBody.appendChild(iframe);
+        currentIframe = iframe;
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        doc.open();
+        doc.write(rawCode);
+        doc.close();
+        break;
+
+      case 'markdown':
+        try {
+          const html = marked.parse(rawCode);
+          modalBody.innerHTML = `<div style="padding:12px;">${html}</div>`;
+        } catch(e) { modalBody.innerHTML = `<pre style="color:red;">Erro Markdown: ${e.message}</pre>`; }
+        break;
+
+      case 'json':
+        try {
+          const parsed = JSON.parse(rawCode);
+          modalBody.innerHTML = `<pre>${escapeHtml(JSON.stringify(parsed, null, 2))}</pre>`;
+        } catch(e) { modalBody.innerHTML = `<pre style="color:red;">JSON inválido: ${e.message}</pre>`; }
+        break;
+
+      case 'css':
+        modalBody.innerHTML = `
+          <style id="preview-css">${rawCode}</style>
+          <div style="padding:20px; font-family:sans-serif;">
+            <h1>Exemplo CSS</h1>
+            <p>Parágrafo demonstrativo.</p>
+            <button>Botão</button>
+            <div class="box" style="margin-top:20px; padding:10px; border:1px solid #ccc;">Caixa</div>
+          </div>`;
+        const styleTag = document.getElementById('preview-css');
+        if (styleTag) styleTag.textContent = rawCode;
+        break;
+
+      case 'js':
+        modalBody.innerHTML = `
+          <div style="padding:12px;">
+            <h3>Saída console.log:</h3>
+            <pre id="js-output" style="background:#f0f0f0; padding:8px; border-radius:4px; font-family:monospace;"></pre>
+            <hr><p style="font-size:0.85rem;">⚠️ O código JavaScript foi executado. Alertas e interações são permitidos.</p>
+          </div>`;
+        const outputDiv = document.getElementById('js-output');
+        const logs = [];
+        const originalLog = console.log;
+        console.log = (...args) => {
+          logs.push(args.map(a => String(a)).join(' '));
+          if (outputDiv) outputDiv.innerText = logs.join('\n');
+          originalLog.apply(console, args);
+        };
+        try { new Function(rawCode)(); }
+        catch(e) { if (outputDiv) outputDiv.innerText = `Erro: ${e.message}`; }
+        finally { console.log = originalLog; }
+        break;
+
+      case 'python':
+        const container = document.createElement('div');
+        container.style.height = '100%';
+        modalBody.appendChild(container);
+        pythonTerminalContainer = container;
+        statusSpan.textContent = 'Executando Python...';
+        try {
+          await setupPythonTerminal(container, rawCode);
+          statusSpan.textContent = `Python finalizado ${new Date().toLocaleTimeString()}`;
+        } catch (err) {
+          statusSpan.textContent = 'Erro na execução Python';
+        }
+        break;
+
+      case 'sql':
+        modalBody.innerHTML = `<pre>${escapeHtml(rawCode)}</pre><p style="margin-top:10px; color:#666;">🔍 Visualização de SQL (apenas exibição). Para executar, utilize um banco de dados real.</p>`;
+        break;
+
+      case 'xml':
+        try {
+          const parser = new DOMParser();
+          const xmlDoc = parser.parseFromString(rawCode, "text/xml");
+          const serializer = new XMLSerializer();
+          const formatted = serializer.serializeToString(xmlDoc);
+          modalBody.innerHTML = `<pre>${escapeHtml(formatted)}</pre>`;
+        } catch(e) {
+          modalBody.innerHTML = `<pre style="color:red;">XML inválido: ${e.message}</pre><pre>${escapeHtml(rawCode)}</pre>`;
+        }
+        break;
+
+      case 'svg':
+        // Verifica se é SVG válido, se não, mostra como código
+        try {
+          const parser = new DOMParser();
+          const svgDoc = parser.parseFromString(rawCode, "image/svg+xml");
+          const svgElement = svgDoc.documentElement;
+          if (svgElement && svgElement.tagName === 'svg') {
+            modalBody.innerHTML = rawCode; // insere o próprio SVG
+          } else {
+            throw new Error('Conteúdo não é um SVG válido');
+          }
+        } catch(e) {
+          modalBody.innerHTML = `<pre>${escapeHtml(rawCode)}</pre><p style="color:red;">⚠️ Não foi possível renderizar como SVG. Exibindo código-fonte.</p>`;
+        }
+        break;
+
+      case 'yaml':
+        modalBody.innerHTML = formatYAML(rawCode);
+        break;
+
+      case 'csv':
+        modalBody.innerHTML = csvToHtml(rawCode);
+        break;
+
+      case 'ts':
+      case 'rust':
+      case 'go':
+      case 'php':
+      case 'shell':
+      case 'dockerfile':
+      case 'diff':
+        modalBody.innerHTML = highlightCode(rawCode, format);
+        break;
+
+      default:
+        modalBody.innerHTML = `<pre>${escapeHtml(rawCode)}</pre>`;
+    }
+  }
+
+  function openPreviewModal() {
+    renderPreview().catch(e => console.error(e));
+    modal.style.display = 'flex';
+  }
+
+  function closeModal() {
+    modal.style.display = 'none';
+    pythonTerminalContainer = null;
+  }
+
+  function copyModalOutput() {
+    const outputElement = modalBody.querySelector('pre, .py-terminal-output, #js-output');
+    if (outputElement) {
+      const text = outputElement.innerText;
+      navigator.clipboard.writeText(text);
+      statusSpan.textContent = 'Saída copiada!';
+      setTimeout(() => statusSpan.textContent = 'Pronto', 2000);
+    } else {
+      statusSpan.textContent = 'Nada para copiar';
+    }
+  }
+
+  function copyModalCode() {
+    navigator.clipboard.writeText(editor.value);
+    statusSpan.textContent = 'Código copiado!';
+    setTimeout(() => statusSpan.textContent = 'Pronto', 2000);
+  }
+
+  // Exemplos atualizados para novos formatos
+  function loadExample() {
+    const format = getFormat();
+    const examples = {
+      html: `<!DOCTYPE html><html><head><title>Exemplo CodeLab</title><style>body{text-align:center;padding:50px;font-family:sans-serif; background: linear-gradient(145deg, #f0f2f5, #e6e9f0);} button{padding:12px 24px; background:#4caf50; border:none; border-radius:40px; color:white; font-weight:bold;}</style></head><body><h1>🌐 HTML Preview</h1><button onclick="alert('Olá, mundo interativo!')">Clique aqui</button></body></html>`,
+      markdown: `# 📝 Markdown em acao\n\n**Negrito**, *italico*, \`codigo inline\`.\n\n- Lista item 1\n- Lista item 2\n\n> Citacao de exemplo.\n\n[Visite CodeLab](https://github.com)`,
+      json: `{\n  "plataforma": "CodeLab Universal",\n  "versao": 2.0,\n  "suporta": ["HTML", "CSS", "JS", "Python", "Markdown", "JSON", "SQL", "XML", "SVG", "YAML", "CSV", "TS", "Rust", "Go", "PHP", "Shell", "Dockerfile", "Diff"]\n}`,
+      css: `body { background: #eef2ff; font-family: 'Segoe UI'; }\nh1 { color: #1e3c72; text-align: center; border-bottom: 3px solid #4caf50; display: inline-block; }\nbutton { background: #2c3e66; color: white; padding: 8px 18px; border-radius: 30px; border: none; transition: 0.2s; }\nbutton:hover { background: #1a2c4e; transform: scale(1.02); }\n.box { background: white; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }`,
+      js: `// Codigo JavaScript interativo\nconst saudacao = "Ola, visitante!";\nconsole.log(saudacao);\nconsole.log("Soma 2+3 =", 2+3);\nalert("Alerta direto do JavaScript!");`,
+      python: `# 🐍 Calculadora com input interativo\nprint("=== Calculadora Simples ===\\n")\n\ntry:\n    num1 = float(input("Digite o primeiro numero: "))\n    num2 = float(input("Digite o segundo numero: "))\n    soma = num1 + num2\n    print(f"Resultado: {num1} + {num2} = {soma}")\nexcept ValueError:\n    print("Entrada invalida. Digite numeros validos.")\n\nprint("\\n✅ Python com terminal interativo!")`,
+      sql: `-- Exemplo de consulta SQL\nSELECT nome, idade FROM usuarios WHERE idade >= 18 ORDER BY nome;`,
+      xml: `<?xml version="1.0" encoding="UTF-8"?>\n<nota>\n  <destinatario>Joao</destinatario>\n  <conteudo>Este e um exemplo XML</conteudo>\n</nota>`,
+      svg: `<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="80" fill="green" /><text x="100" y="100" text-anchor="middle" fill="white" dy=".3em">SVG</text></svg>`,
+      yaml: `# Exemplo YAML\nplataforma: CodeLab\nversao: 2.0\nsuporta:\n  - HTML\n  - Python\n  - SVG\n  - YAML`,
+      csv: `Nome,Idade,Cidade\nJoão,25,São Paulo\nMaria,30,Rio de Janeiro\nPedro,28,Belo Horizonte`,
+      ts: `// Exemplo TypeScript\ninterface Usuario {\n  nome: string;\n  idade: number;\n}\n\nconst usuario: Usuario = { nome: "Ana", idade: 32 };\nconsole.log(usuario);`,
+      rust: `// Exemplo Rust\nfn main() {\n    let nome = "Rust";\n    println!("Olá, {}!", nome);\n}`,
+      go: `// Exemplo Go\npackage main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Olá, Go!")\n}`,
+      php: `<?php\n$nome = "PHP";\necho "Olá, $nome!";\n?>`,
+      shell: `#!/bin/bash\necho "Olá, Shell!"\nfor i in {1..3}; do\n  echo "Número $i"\ndone`,
+      dockerfile: `FROM alpine:latest\nRUN apk add --no-cache python3\nCOPY . /app\nWORKDIR /app\nCMD ["python3", "app.py"]`,
+      diff: `diff --git a/old.txt b/new.txt\n--- a/old.txt\n+++ b/new.txt\n@@ -1,3 +1,4 @@\n linha1\n-linha2\n+linha2 modificada\n linha3\n+linha4`,
+      text: `🔹 TEXTO PURO 🔹\nEste e um exemplo de conteudo sem formatacao especial.\nApenas exibido literalmente no modal.\n\nLinha extra para demonstrar quebras de linha.\n`
+    };
+    editor.value = examples[format] || examples.text;
+    salvarLocalmente();
+    statusSpan.textContent = `Exemplo ${format} carregado`;
+    if (modal.style.display === 'flex') renderPreview();
+  }
+
+  function clearEditor() {
+    editor.value = '';
+    salvarLocalmente();
+    statusSpan.textContent = 'Editor limpo';
+    if (modal.style.display === 'flex') renderPreview();
+  }
+
+  // ====================== EVENTOS ======================
+  editor.addEventListener('input', () => {
+    salvarLocalmente();
+    statusSpan.textContent = 'Editando...';
+    if (modal.style.display === 'flex') renderPreview();
+  });
+  formatSelect.addEventListener('change', () => {
+    salvarLocalmente();
+    if (modal.style.display === 'flex') renderPreview();
+    statusSpan.textContent = `Formato: ${formatSelect.value}`;
+  });
+  btnReset.addEventListener('click', loadExample);
+  btnLimpar.addEventListener('click', clearEditor);
+  btnCopy.addEventListener('click', copyCode);
+  btnDownload.addEventListener('click', downloadCode);
+  btnClearTerminal.addEventListener('click', clearTerminal);
+  btnPreview.addEventListener('click', openPreviewModal);
+  closeModalBtn.addEventListener('click', closeModal);
+  copyOutputBtn.addEventListener('click', copyModalOutput);
+  copyCodeFromModalBtn.addEventListener('click', copyModalCode);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      openPreviewModal();
+    }
+  });
+
+  const savedCode = localStorage.getItem('universalCode');
+  const savedFormat = localStorage.getItem('universalFormat');
+  if (savedCode && savedCode.trim() !== '') {
+    editor.value = savedCode;
+    if (savedFormat) formatSelect.value = savedFormat;
+    statusSpan.textContent = 'Código restaurado';
+  } else {
+    formatSelect.value = 'python';
+    const pythonDemo = `# 🐍 Calculadora com input interativo\nprint("=== Calculadora Simples ===\\n")\n\ntry:\n    num1 = float(input("Digite o primeiro numero: "))\n    num2 = float(input("Digite o segundo numero: "))\n    soma = num1 + num2\n    print(f"Resultado: {num1} + {num2} = {soma}")\nexcept ValueError:\n    print("Entrada invalida. Digite numeros validos.")\n\nprint("\\n✅ Python com terminal interativo!")`;
+    editor.value = pythonDemo;
+    salvarLocalmente();
+    statusSpan.textContent = 'Exemplo Python interativo carregado';
+  }
+
+  if (typeof Sk === 'undefined') {
+    statusSpan.textContent = "⚠️ Skulpt falhou, Python indisponível";
+  } else {
+    console.log("Skulpt pronto com suporte a input interativo");
+  }
+</script>
+</body>
+</html>
